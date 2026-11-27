@@ -274,6 +274,13 @@ body::after {
   outline: none;
 }
 
+/* SearchField draws its own clear button so it looks the same everywhere —
+   iOS Safari shows no native one, desktop Chrome would show a second. */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 /* Scoped to a direct input child: the add-field shares its bar with a button,
    and that button should still get its own ring rather than lighting up the
    whole bar. */

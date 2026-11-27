@@ -215,7 +215,10 @@ export function CategoryDetailView({
               : "Every place here is stamped. Nice."}
         </p>
       ) : (
-        <ul className="grid gap-2.5 lg:grid-cols-2 lg:items-start">
+        // grid-cols-1 (minmax(0, 1fr)) is load-bearing: without an explicit
+        // template the implicit column is sized to its widest content, so one
+        // long truncated name widens every row past the screen edge.
+        <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:items-start">
           {visible.map((item) => (
             <ItemRow
               key={item.id}

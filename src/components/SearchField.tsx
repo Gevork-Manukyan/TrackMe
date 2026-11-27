@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 
 const HIDE_KEY = "trackme-hide-visited";
 const HIDE_EVENT = "trackme:hidevisitedchange";
@@ -55,6 +55,13 @@ export function SearchField({
   hiddenCount?: number | null;
 }) {
   const hideVisited = useHideVisited();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Keep focus in the field so clearing and typing the next query is one motion.
+  const clear = () => {
+    onChange("");
+    inputRef.current?.focus();
+  };
 
   return (
     <div className="flex items-center gap-2">
@@ -84,13 +91,41 @@ export function SearchField({
           />
         </svg>
         <input
+          ref={inputRef}
           type="search"
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && value) {
+              event.preventDefault();
+              clear();
+            }
+          }}
           placeholder={placeholder}
           aria-label={placeholder}
           className="ring-on-wrapper min-w-0 flex-1 bg-transparent py-2.5 text-ink placeholder:text-slate/70"
         />
+        {value && (
+          <button
+            type="button"
+            onClick={clear}
+            aria-label="Clear search"
+            title="Clear search"
+            // Negative margin keeps a comfortable 32px tap target without
+            // making the bar any taller.
+            className="-mr-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate transition-colors hover:text-ink"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
+              <path
+                d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        )}
       </div>
 
       {hiddenCount !== null && hiddenCount !== undefined && (
