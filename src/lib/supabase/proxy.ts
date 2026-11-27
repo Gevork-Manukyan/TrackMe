@@ -29,11 +29,13 @@ function buildCsp(nonce: string): string {
   // Derive the Supabase origin (and its ws:// form) from the public URL so the
   // policy tracks the configured project without hardcoding.
   let supabaseSources = "";
+  let supabaseOrigin = "";
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (supabaseUrl) {
     try {
       const origin = new URL(supabaseUrl).origin;
       supabaseSources = ` ${origin} ${origin.replace(/^http/, "ws")}`;
+      supabaseOrigin = ` ${origin}`;
     } catch {
       // A malformed URL just means no extra source — login will surface the
       // misconfiguration far more loudly than a CSP report would.
@@ -45,7 +47,8 @@ function buildCsp(nonce: string): string {
     // 'unsafe-eval' is only needed in dev, where React uses eval for better stacks.
     `script-src 'self' 'nonce-${nonce}' ${THEME_SCRIPT_HASH} 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' data: blob:`,
+    // Item photos are signed URLs served straight from Supabase Storage.
+    `img-src 'self' data: blob:${supabaseOrigin}`,
     `font-src 'self'`,
     `connect-src 'self'${supabaseSources}`,
     `worker-src 'self'`,

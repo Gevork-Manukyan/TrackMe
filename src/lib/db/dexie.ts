@@ -35,6 +35,10 @@ export type LocalItem = {
   address: string | null;
   rating: number | null;
   url: string | null;
+  /** Absent on rows stored before favourites existed; read it as `=== true`. */
+  favorite?: boolean;
+  /** Storage paths in the `item-photos` bucket. Absent on older rows. */
+  photos?: string[];
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

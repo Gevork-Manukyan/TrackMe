@@ -5,7 +5,12 @@ import { StampButton } from "./StampButton";
 import { RatingInput } from "./RatingInput";
 import { QuickRating } from "./QuickRating";
 import { ConfirmButton } from "./ConfirmButton";
-import { deleteItem, updateItemDetails } from "@/lib/db/mutations";
+import { ItemPhotos } from "./ItemPhotos";
+import {
+  deleteItem,
+  setItemFavorite,
+  updateItemDetails,
+} from "@/lib/db/mutations";
 import { stampDate } from "@/lib/stamp";
 import type { LocalItem } from "@/lib/db/dexie";
 import type { Ink } from "@/lib/ink";
@@ -14,6 +19,26 @@ const fieldClass =
   "rounded-lg border border-rule bg-ground px-2 py-1.5 text-ink placeholder:text-slate/60";
 const labelClass =
   "font-mono text-[11px] tracking-widest text-slate uppercase";
+
+export function HeartIcon({
+  filled,
+  className = "h-4 w-4",
+}: {
+  filled: boolean;
+  className?: string;
+}) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path
+        d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"
+        fill={filled ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 /**
  * Presentational — takes a record as a prop and never queries.
@@ -40,6 +65,8 @@ export function ItemRow({
   onRatingDone?: () => void;
 }) {
   const meta = [item.address, item.notes].filter(Boolean).join(" · ");
+  const favorite = item.favorite === true;
+  const photos = item.photos ?? [];
   const [washing, setWashing] = useState(false);
 
   return (
@@ -53,12 +80,32 @@ export function ItemRow({
             positioned and would otherwise overflow a row with no meta line.
             Centring keeps a one-line row aligned with the stamp beside it. */}
         <summary className="flex min-h-[4.75rem] cursor-pointer flex-col justify-center px-4 py-3 pr-20">
-          <span
-            className={`block truncate text-[17px] ${
-              item.visited ? "text-slate" : "text-ink"
-            }`}
-          >
-            {item.name}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span
+              className={`truncate text-[17px] ${
+                item.visited ? "text-slate" : "text-ink"
+              }`}
+            >
+              {item.name}
+            </span>
+            {favorite && (
+              <span
+                className="shrink-0"
+                style={{ color: `var(--ink-${ink})` }}
+                title="Favorite"
+              >
+                <HeartIcon filled className="h-3.5 w-3.5" />
+                <span className="sr-only">Favorite</span>
+              </span>
+            )}
+            {photos.length > 0 && (
+              <span className="shrink-0 font-mono text-[11px] text-slate">
+                <span aria-hidden>▣</span> {photos.length}
+                <span className="sr-only">
+                  {photos.length === 1 ? " photo" : " photos"}
+                </span>
+              </span>
+            )}
           </span>
 
           {meta && (
@@ -152,6 +199,13 @@ export function ItemRow({
               />
             </label>
 
+            <ItemPhotos
+              userId={item.userId}
+              itemId={item.id}
+              name={item.name}
+              photos={photos}
+            />
+
             <div className="mt-1 flex items-center justify-between gap-3">
               <button
                 type="submit"
@@ -168,6 +222,19 @@ export function ItemRow({
                   />
                 </svg>
                 Save
+              </button>
+
+              {/* Applies immediately, like the stamp — it is a mark, not a
+                  field being edited, so it should not wait for Save. */}
+              <button
+                type="button"
+                onClick={() => void setItemFavorite(item.id, !favorite)}
+                aria-pressed={favorite}
+                className="mr-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-slate transition-colors hover:text-ink"
+                style={favorite ? { color: `var(--ink-${ink})` } : undefined}
+              >
+                <HeartIcon filled={favorite} />
+                {favorite ? "Favorite" : "Mark favorite"}
               </button>
 
               <ConfirmButton

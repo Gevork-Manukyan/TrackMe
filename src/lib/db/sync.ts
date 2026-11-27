@@ -73,6 +73,8 @@ function toLocalItem(remote: Record<string, unknown>): LocalItem {
     address: remote.address ? String(remote.address) : null,
     rating: remote.rating == null ? null : Number(remote.rating),
     url: remote.url ? String(remote.url) : null,
+    favorite: remote.favorite === true,
+    photos: Array.isArray(remote.photos) ? remote.photos.map(String) : [],
     createdAt: String(remote.createdAt),
     updatedAt: String(remote.updatedAt),
     deletedAt: remote.deletedAt ? String(remote.deletedAt) : null,

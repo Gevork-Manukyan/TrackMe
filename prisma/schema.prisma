@@ -65,6 +65,15 @@ model Item {
   rating  Int?
   url     String?
 
+  // A place the user wants to call out. Purely a mark: it never reorders a list.
+  favorite Boolean @default(false)
+  // Supabase Storage object paths in the private `item-photos` bucket, always
+  // shaped "<userId>/<itemId>/<file>". The sync route rejects any path that does
+  // not start with the owner's id; the bucket's policies enforce the same rule.
+  // A plain array rides the existing last-write-wins sync; two devices adding a
+  // photo to the same place at once can lose one, which is acceptable here.
+  photos   String[] @default([])
+
   createdAt DateTime  @default(now())
   deletedAt DateTime? // soft delete so deletions sync offline
 

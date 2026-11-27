@@ -3,6 +3,7 @@
 import { db, type LocalCategory, type LocalItem } from "./dexie";
 import { requestSync } from "./sync";
 import { INKS, inkFor } from "@/lib/ink";
+import { deletePhotoObjects } from "@/lib/photos";
 
 /**
  * Every mutation writes IndexedDB and returns immediately — nothing here awaits
@@ -126,6 +127,8 @@ export async function createItem(
     address: null,
     rating: null,
     url: null,
+    favorite: false,
+    photos: [],
     createdAt: timestamp,
     updatedAt: timestamp,
     deletedAt: null,
@@ -185,12 +188,53 @@ export async function setItemRating(id: string, rating: number | null) {
   touched();
 }
 
+export async function setItemFavorite(id: string, favorite: boolean) {
+  await db.items.update(id, { favorite, updatedAt: now(), dirty: 1 });
+  touched();
+}
+
+/**
+ * Records an already-uploaded photo against the item. The upload itself happens
+ * first (see src/lib/photos.ts) — only the path travels through sync.
+ */
+export async function addItemPhoto(id: string, path: string) {
+  await db.transaction("rw", db.items, async () => {
+    const item = await db.items.get(id);
+    if (!item) return;
+    const photos = item.photos ?? [];
+    if (photos.includes(path)) return;
+    await db.items.update(id, {
+      photos: [...photos, path],
+      updatedAt: now(),
+      dirty: 1,
+    });
+  });
+  touched();
+}
+
+export async function removeItemPhoto(id: string, path: string) {
+  await db.transaction("rw", db.items, async () => {
+    const item = await db.items.get(id);
+    if (!item) return;
+    await db.items.update(id, {
+      photos: (item.photos ?? []).filter((p) => p !== path),
+      updatedAt: now(),
+      dirty: 1,
+    });
+  });
+  touched();
+  // Best effort: an orphaned object only costs storage, never correctness.
+  void deletePhotoObjects([path]);
+}
+
 export async function deleteItem(id: string) {
   const timestamp = now();
+  const photos = (await db.items.get(id))?.photos ?? [];
   await db.items.update(id, {
     deletedAt: timestamp,
     updatedAt: timestamp,
     dirty: 1,
   });
   touched();
+  if (photos.length > 0) void deletePhotoObjects(photos);
 }

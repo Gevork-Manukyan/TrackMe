@@ -30,10 +30,36 @@ type IncomingItem = {
   address: string | null;
   rating: number | null;
   url: string | null;
+  // Optional: a client built before these fields existed omits them, and an
+  // omitted field must leave the stored value alone rather than reset it.
+  favorite?: unknown;
+  photos?: unknown;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
 };
+
+/** More than a list row should ever carry; also caps what one push can store. */
+const MAX_PHOTOS = 8;
+
+/**
+ * Accepts a photo list only if every entry is a path inside this user's folder.
+ * This is the ownership boundary for photos in the database; the bucket's own
+ * policies enforce the same rule for the files. Returns undefined to mean
+ * "leave the stored value unchanged".
+ */
+function sanitizePhotos(value: unknown, userId: string): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const prefix = `${userId}/`;
+  const paths = value.filter(
+    (p): p is string =>
+      typeof p === "string" &&
+      p.startsWith(prefix) &&
+      p.length <= 200 &&
+      !p.includes(".."),
+  );
+  return [...new Set(paths)].slice(0, MAX_PHOTOS);
+}
 
 // Mirrors INKS in src/lib/ink.ts. Kept as a set here so the server never trusts
 // a client-supplied colour: these values are interpolated into CSS custom
@@ -163,6 +189,8 @@ export async function POST(request: NextRequest) {
           ? incoming.rating
           : null;
 
+      const photos = sanitizePhotos(incoming.photos, user.id);
+
       const data = {
         categoryId: incoming.categoryId,
         name: incoming.name,
@@ -172,6 +200,10 @@ export async function POST(request: NextRequest) {
         address: incoming.address || null,
         rating,
         url: incoming.url || null,
+        ...(typeof incoming.favorite === "boolean" && {
+          favorite: incoming.favorite,
+        }),
+        ...(photos !== undefined && { photos }),
         updatedAt,
         deletedAt: asDate(incoming.deletedAt),
         serverUpdatedAt: now,

@@ -9,7 +9,7 @@ import { createItem, deleteCategory } from "@/lib/db/mutations";
 import { inkFor } from "@/lib/ink";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { AddForm } from "./AddForm";
-import { ItemRow } from "./ItemRow";
+import { HeartIcon, ItemRow } from "./ItemRow";
 import { StampDots } from "./StampDots";
 import { InkPicker } from "./InkPicker";
 import { ConfirmButton } from "./ConfirmButton";
@@ -37,6 +37,8 @@ export function CategoryDetailView({
   const hideVisited = useHideVisited();
 
   const [justStamped, setJustStamped] = useState<string | null>(null);
+  // Per visit, unlike hide-visited: it is a quick look, not a standing preference.
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
 
   const data = useLiveQuery(async () => {
     const category = await db.categories.get(categoryId);
@@ -83,15 +85,23 @@ export function CategoryDetailView({
   const { category, items } = data;
   const ink = inkFor(category.id, category.color);
   const stamped = items.filter((i) => i.visited).length;
+  const favorites = items.filter((i) => i.favorite === true).length;
+  // Turning the filter on and then un-favouriting the last place would strand
+  // the user on an empty list with no chip to turn it off.
+  const showingFavorites = favoritesOnly && favorites > 0;
 
   // Counts and rank always reflect everything; hiding is not forgetting.
   //
   // A search deliberately overrides "hide visited". Searching means you are
   // looking for one specific place, and it is almost certainly one you have
   // been to — leaving the filter on makes the app answer "nothing matches" for
-  // a place that is right there.
+  // a place that is right there. Favourites override it for the same reason:
+  // a favourite you have already been to is exactly what you would look up.
   const visible = items
-    .filter((i) => (hideVisited && !search ? !i.visited : true))
+    .filter((i) => (showingFavorites ? i.favorite === true : true))
+    .filter((i) =>
+      hideVisited && !search && !showingFavorites ? !i.visited : true,
+    )
     .filter((i) =>
       search
         ? i.name.toLowerCase().includes(search) ||
@@ -173,12 +183,35 @@ export function CategoryDetailView({
         </div>
       )}
 
+      {favorites > 0 && (
+        <div className={showSearch ? "-mt-2 mb-4" : "mb-4"}>
+          <button
+            type="button"
+            onClick={() => setFavoritesOnly(!showingFavorites)}
+            aria-pressed={showingFavorites}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] tracking-widest uppercase transition-colors ${
+              showingFavorites
+                ? "border-transparent text-ground"
+                : "border-rule bg-card text-slate hover:text-ink"
+            }`}
+            style={
+              showingFavorites
+                ? { backgroundColor: `var(--ink-${ink})` }
+                : undefined
+            }
+          >
+            <HeartIcon filled={showingFavorites} className="h-3.5 w-3.5" />
+            Favorites · {favorites}
+          </button>
+        </div>
+      )}
+
       {visible.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-rule px-4 py-8 text-center text-slate">
           {items.length === 0
             ? "Nothing here yet. Add the first place."
             : search
-              ? `Nothing matches “${search}”.`
+              ? `Nothing matches “${search}”${showingFavorites ? " in favorites" : ""}.`
               : "Every place here is stamped. Nice."}
         </p>
       ) : (
